@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proxy 代理 IP 與爬蟲頻寬成本計算機 | 零資料上傳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-10">
+    <!-- Header -->
+    <header class="mb-8 border-b border-slate-800 pb-6">
+      <div class="inline-block px-3 py-1 mb-3 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        純瀏覽器本地運算 · 不上傳任何資料
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight text-white">
+        Proxy 代理 IP 與爬蟲頻寬成本計算機
+      </h1>
+      <p class="mt-2 text-slate-400 text-sm">
+        算清楚「被封鎖重試」和「隱性流量膨脹」讓你每月多燒多少錢，並直接對照各家實際月費。
+      </p>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- Input Panel (A Tool) -->
+      <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+        <h2 class="text-lg font-semibold text-white">1. 輸入你的爬蟲負載</h2>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">代理 IP 類型</label>
+          <select id="proxyType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+            <option value="residential">住宅代理 (Residential)</option>
+            <option value="isp">靜態住宅 (ISP / Static)</option>
+            <option value="datacenter">資料中心 (Datacenter)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">每日請求次數 (Requests / day)</label>
+          <input type="number" id="reqPerDay" value="50000" min="100" step="1000"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">單次回應平均大小 (KB，含 HTML/JS/Headers)</label>
+          <input type="number" id="avgKb" value="180" min="1" step="10"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="flex justify-between text-sm text-slate-300 mb-1">
+            <span>封鎖 / 失敗重試率</span>
+            <span id="retryLabel" class="text-amber-400 font-mono">25%</span>
+          </label>
+          <input type="range" id="retryRate" min="0" max="80" value="25" class="w-full accent-emerald-500" />
+          <p class="text-xs text-slate-500 mt-1">目標站防爬越嚴（Cloudflare / Akamai），重試率越高。</p>
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">你目前每 GB 支付單價 (USD)</label>
+          <input type="number" id="currentRate" value="6.5" min="0.1" step="0.1"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+      </section>
+
+      <!-- Result Panel -->
+      <section class="lg:col-span-7 flex flex-col gap-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="text-xs text-slate-400">預估月總頻寬</div>
+            <div id="totalGb" class="text-2xl font-bold text-white mt-1 font-mono">-- GB</div>
+            <div id="wastedGb" class="text-xs text-amber-400 mt-1">含重試浪費 -- GB</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="text-xs text-slate-400">目前預估月帳單</div>
+            <div id="currentBill" class="text-2xl font-bold text-rose-400 mt-1 font-mono">$--</div>
+            <div id="wastedCost" class="text-xs text-slate-400 mt-1">重試直接燒掉 $--</div>
+          </div>
+          <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5">
+            <div class="text-xs text-emerald-300">換成最省方案可月省</div>
+            <div id="maxSavings" class="text-2xl font-bold text-emerald-400 mt-1 font-mono">$--</div>
+            <div id="savingsPct" class="text-xs text-emerald-300/80 mt-1">省下 --% 成本</div>
+          </div>
+        </div>
+
+        <!-- Comparison Table (B Site) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+            <h2 class="text-base font-semibold text-white">2. 主流方案即時試算對照</h2>
+            <button id="copyBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+              複製 Markdown 報告
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-950/60 text-slate-400 text-xs uppercase">
+                <tr>
+                  <th class="px-5 py-3">供應商（範例）</th>
+                  <th class="px-5 py-3">單價 / GB</th>
+                  <th class="px-5 py-3">預估月費</th>
+                  <th class="px-5 py-3">狀態</th>
+                  <th class="px-5 py-3 text-right">連結</th>
+                </tr>
+              </thead>
+              <tbody id="compareBody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+          <div class="px-6 py-3 bg-slate-950/40 text-xs text-slate-500 flex justify-between">
+            <span>資料最後更新：<span id="lastUpdated">2026-12-22</span></span>
+            <span>* 部分連結為合作分潤連結，不影響你的購買價格</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // 未來每天由 GitHub Actions 自動更新這個陣列或改成 fetch('./prices.json')
+    const PROVIDERS = {
+      residential: [
+        { name: "供應商 A (高CP值)", rate: 2.5, note: "不限併發 / 按量不過期", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
+        { name: "供應商 B (高穩定)", rate: 4.0, note: "高成功率 / 適合嚴格防爬", url: "https://example.com/?ref=YOUR_AFF_ID_B" },
+        { name: "供應商 C (老牌大廠)", rate: 7.5, note: "企業級 SLA", url: "https://example.com/?ref=YOUR_AFF_ID_C" }
+      ],
+      isp: [
+        { name: "供應商 A (ISP)", rate: 1.8, note: "固定住宅 IP / 低延遲", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
+        { name: "供應商 B (ISP)", rate: 2.9, note: "高信譽 ASN", url: "https://example.com/?ref=YOUR_AFF_ID_B" }
+      ],
+      datacenter: [
+        { name: "供應商 A (DC)", rate: 0.6, note: "高速機房 IP", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
+        { name: "供應商 B (DC)", rate: 1.1, note: "低封鎖率輪換池", url: "https://example.com/?ref=YOUR_AFF_ID_B" }
+      ]
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function calculate() {
+      const type = el("proxyType").value;
+      const reqPerDay = Math.max(0, Number(el("reqPerDay").value) || 0);
+      const avgKb = Math.max(0, Number(el("avgKb").value) || 0);
+      const retryRate = Number(el("retryRate").value) / 100;
+      const currentRate = Math.max(0.01, Number(el("currentRate").value) || 0);
+
+      el("retryLabel").textContent = `${Math.round(retryRate * 100)}%`;
+
+      // 一個月 30 天，1 GB = 1024 * 1024 KB
+      const baseGb = (reqPerDay * 30 * avgKb) / (1024 * 1024);
+      const totalGb = retryRate >= 1 ? baseGb * 5 : baseGb / (1 - retryRate);
+      const wastedGb = totalGb - baseGb;
+
+      const currentBill = totalGb * currentRate;
+      const wastedCost = wastedGb * currentRate;
+
+      const list = [...PROVIDERS[type]].sort((a, b) => a.rate - b.rate);
+      const bestBill = list[0].rate * totalGb;
+      const savings = Math.max(0, currentBill - bestBill);
+      const savingsPct = currentBill > 0 ? (savings / currentBill) * 100 : 0;
+
+      el("totalGb").textContent = `${totalGb.toFixed(1)} GB`;
+      el("wastedGb").textContent = `含重試浪費 ${wastedGb.toFixed(1)} GB`;
+      el("currentBill").textContent = `$${currentBill.toFixed(0)}`;
+      el("wastedCost").textContent = `重試直接燒掉 $${wastedCost.toFixed(0)}`;
+      el("maxSavings").textContent = `$${savings.toFixed(0)}`;
+      el("savingsPct").textContent = `省下 ${savingsPct.toFixed(0)}% 成本`;
+
+      const tbody = el("compareBody");
+      tbody.innerHTML = "";
+      list.forEach((p, idx) => {
+        const est = p.rate * totalGb;
+        const diff = currentBill - est;
+        const tr = document.createElement("tr");
+        tr.className = idx === 0 ? "bg-emerald-500/5" : "";
+        tr.innerHTML = `
+          <td class="px-5 py-4">
+            <div class="font-medium text-white">${p.name}</div>
+            <div class="text-xs text-slate-400">${p.note}</div>
+          </td>
+          <td class="px-5 py-4 font-mono text-slate-200">$${p.rate.toFixed(2)}</td>
+          <td class="px-5 py-4 font-mono font-semibold text-white">$${est.toFixed(0)}</td>
+          <td class="px-5 py-4 text-xs">
+            ${diff > 0
+              ? `<span class="text-emerald-400">月省 $${diff.toFixed(0)}</span>`
+              : `<span class="text-slate-400">高於目前</span>`}
+          </td>
+          <td class="px-5 py-4 text-right">
+            <a href="${p.url}" target="_blank" rel="nofollow sponsored noopener"
+              class="inline-block px-3 py-1.5 rounded-lg text-xs font-medium ${idx === 0 ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} transition">
+              查看方案 →
+            </a>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      window.__latestReport = [
+        `### Proxy 頻寬與成本試算報告`,
+        `- **類型**：${type}`,
+        `- **預估月總頻寬**：${totalGb.toFixed(1)} GB（含重試浪費 ${wastedGb.toFixed(1)} GB）`,
+        `- **目前預估月費**：$${currentBill.toFixed(0)} USD（單價 $${currentRate}/GB）`,
+        `- **最省方案預估月費**：$${bestBill.toFixed(0)} USD（可省下 $${savings.toFixed(0)} / 月）`
+      ].join("\n");
+    }
+
+    ["proxyType", "reqPerDay", "avgKb", "retryRate", "currentRate"].forEach((id) => {
+      el(id).addEventListener("input", calculate);
+      el(id).addEventListener("change", calculate);
+    });
+
+    el("copyBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(window.__latestReport || "");
+      el("copyBtn").textContent = "已複製！";
+      setTimeout(() => (el("copyBtn").textContent = "複製 Markdown 報告"), 1500);
+    });
+
+    calculate();
+  </script>
+</body>
+</html>
