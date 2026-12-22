@@ -255,11 +255,6 @@
       color: #fbbf24;
       border: 1px solid rgba(245, 158, 11, 0.35);
     }
-    .provider-desc {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 3px;
-    }
     .price-cell {
       font-weight: 700;
       font-size: 1.05rem;
@@ -293,6 +288,40 @@
     .cta-btn.secondary:hover {
       border-color: var(--accent);
       color: #fff;
+    }
+    .changelog-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .changelog-meta a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .changelog-meta a:hover {
+      text-decoration: underline;
+    }
+    .changelog-item {
+      padding: 10px 0;
+      border-top: 1px solid var(--card-border);
+      font-size: 0.9rem;
+    }
+    .changelog-item:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+    .changelog-item a {
+      color: #fff;
+      text-decoration: none;
+    }
+    .changelog-item a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .changelog-diff {
+      margin-top: 4px;
+      font-size: 0.84rem;
+      color: var(--muted);
     }
     .seo-grid {
       display: grid;
@@ -429,9 +458,20 @@
       </div>
     </div>
 
+    <!-- Recent Pricing Changes (Automated GitHub Actions Diff) -->
+    <section class="card" id="pricing-changelog">
+      <h2>
+        <span>4. Recent Pricing Changes</span>
+        <span class="changelog-meta">Automated daily diff · <a href="./pricing-changelog.json" target="_blank" rel="noopener noreferrer">JSON</a></span>
+      </h2>
+      <div id="pricing-changelog-list" style="font-size:0.9rem; color:var(--muted);">
+        Loading pricing history...
+      </div>
+    </section>
+
     <!-- SEO & FAQ Section -->
     <div class="card">
-      <h2>4. How to Reduce Proxy Bandwidth Costs & FAQ</h2>
+      <h2>5. How to Reduce Proxy Bandwidth Costs & FAQ</h2>
       <div class="seo-grid">
         <div class="seo-block">
           <h3>Quick Ways to Cut Proxy Bills</h3>
@@ -472,7 +512,7 @@
           isp:         [2.20, 1.60, 1.15],
           datacenter:  [0.60, 0.45, 0.30]
         },
-        url: "https://www.webshare.io/?referral_code=d0i13666h919", // ✅ 你的正式分潤連結
+        url: "https://www.webshare.io/?referral_code=d0i13666h919",
         cta: "Try Free / View Plans",
         primary: true
       },
@@ -486,7 +526,7 @@
           isp:         [3.20, 2.40, 1.80],
           datacenter:  [0.85, 0.65, 0.45]
         },
-        url: "https://decodo.com/", // ⏳ 審核通過後替換為 Affiliate 連結
+        url: "https://decodo.com/",
         cta: "Check Pricing",
         primary: false
       },
@@ -500,7 +540,7 @@
           isp:         [3.60, 2.75, 2.10],
           datacenter:  [1.10, 0.85, 0.60]
         },
-        url: "https://soax.com/", // ⏳ 審核通過後替換為 Affiliate 連結
+        url: "https://soax.com/",
         cta: "Check Pricing",
         primary: false
       },
@@ -514,7 +554,7 @@
           isp:         [4.50, 3.50, 2.60],
           datacenter:  [1.30, 0.95, 0.70]
         },
-        url: "https://brightdata.com/", // ⏳ 審核通過後替換為 Affiliate 連結
+        url: "https://brightdata.com/",
         cta: "Check Pricing",
         primary: false
       }
@@ -525,127 +565,3 @@
     const els = {
       proxyType: document.getElementById("proxyType"),
       proxyTypeLabel: document.getElementById("proxyTypeLabel"),
-      pages: document.getElementById("pages"),
-      pagesVal: document.getElementById("pagesVal"),
-      pageSize: document.getElementById("pageSize"),
-      pageSizeVal: document.getElementById("pageSizeVal"),
-      retry: document.getElementById("retry"),
-      retryVal: document.getElementById("retryVal"),
-      tierBadge: document.getElementById("tierBadge"),
-      totalGb: document.getElementById("totalGb"),
-      retryGb: document.getElementById("retryGb"),
-      medianCost: document.getElementById("medianCost"),
-      unitAvg: document.getElementById("unitAvg"),
-      providerTable: document.getElementById("providerTable"),
-      copyBtn: document.getElementById("copyBtn")
-    };
-
-    function setPageSize(kb) {
-      els.pageSize.value = kb;
-      calculate();
-    }
-
-    function formatMoney(num) {
-      if (num < 1) return "$" + num.toFixed(2);
-      if (num < 100) return "$" + num.toFixed(1);
-      return "$" + Math.round(num).toLocaleString();
-    }
-
-    function getTierIndex(gb) {
-      if (gb >= 1000) return { idx: 2, label: "Tier: 1 TB+ (Bulk)" };
-      if (gb >= 100) return { idx: 1, label: "Tier: 100–999 GB" };
-      return { idx: 0, label: "Tier: <100 GB (Entry)" };
-    }
-
-    function calculate() {
-      const type = els.proxyType.value;
-      const typeNames = { residential: "Residential", isp: "Static ISP", datacenter: "Datacenter" };
-      els.proxyTypeLabel.textContent = typeNames[type];
-
-      const pages = Number(els.pages.value);
-      const pageSizeKb = Number(els.pageSize.value);
-      const retryPct = Number(els.retry.value);
-
-      els.pagesVal.textContent = pages.toLocaleString();
-      els.pageSizeVal.textContent = pageSizeKb >= 1000
-        ? (pageSizeKb / 1024).toFixed(2) + " MB"
-        : pageSizeKb + " KB";
-      els.retryVal.textContent = retryPct + "%";
-
-      const baseGb = (pages * pageSizeKb) / 1048576;
-      const extraGb = baseGb * (retryPct / 100);
-      const totalGb = baseGb + extraGb;
-      const totalGbText = totalGb < 10 ? totalGb.toFixed(2) + " GB" : totalGb.toFixed(1) + " GB";
-
-      els.totalGb.textContent = totalGbText;
-      els.retryGb.textContent = `Includes ${extraGb < 10 ? extraGb.toFixed(2) : extraGb.toFixed(1)} GB retry overhead`;
-
-      const tier = getTierIndex(totalGb);
-      els.tierBadge.textContent = tier.label;
-
-      const rows = PROVIDERS.map(p => {
-        const rate = p.tiers[type][tier.idx];
-        const estCost = totalGb * rate;
-        return { ...p, rate, estCost };
-      });
-
-      const minCost = Math.min(...rows.map(r => r.estCost));
-      const cheapest = rows.find(r => r.estCost === minCost);
-      const avgRate = rows.reduce((acc, r) => acc + r.rate, 0) / rows.length;
-      const medianCost = totalGb * avgRate;
-
-      els.medianCost.textContent = formatMoney(medianCost);
-      els.unitAvg.textContent = `Avg ~$${avgRate.toFixed(2)} / GB`;
-
-      latestSummary = `Proxy Bandwidth Estimate (${typeNames[type]}): ${pages.toLocaleString()} pages/mo @ ${els.pageSizeVal.textContent} (+${retryPct}% retries) = ${totalGbText}/mo. Est. median ~${formatMoney(medianCost)}/mo | Lowest est: ${cheapest.name} (~${formatMoney(cheapest.estCost)}/mo). Calculated via https://proxycalc.github.io/proxy-cost-calculator/`;
-
-      els.providerTable.innerHTML = rows.map(p => {
-        const isLowest = p.estCost === minCost;
-        return `
-        <tr>
-          <td>
-            <div class="provider-name">
-              <span>${p.name}</span>
-              ${isLowest ? `<span class="tag best">Lowest Est. Cost</span>` : ''}
-              <span class="tag ${p.badgeGreen ? 'green' : ''}">${p.badge}</span>
-            </div>
-          </td>
-          <td style="color:var(--muted); font-size:0.84rem; max-width:220px;">${p.bestFor}</td>
-          <td class="price-cell">
-            $${p.rate.toFixed(2)} <span class="rate-sub">/ GB</span>
-          </td>
-          <td class="price-cell" style="color:var(--accent);">
-            ${formatMoney(p.estCost)}<span class="rate-sub">/mo</span>
-          </td>
-          <td>
-            <a href="${p.url}" target="_blank" rel="noopener noreferrer sponsored" class="cta-btn ${p.primary ? '' : 'secondary'}">
-              ${p.cta} →
-            </a>
-          </td>
-        </tr>
-      `;
-      }).join("");
-    }
-
-    function copySummary() {
-      navigator.clipboard.writeText(latestSummary).then(() => {
-        els.copyBtn.textContent = "Copied!";
-        els.copyBtn.classList.add("copied");
-        setTimeout(() => {
-          els.copyBtn.textContent = "Copy Summary";
-          els.copyBtn.classList.remove("copied");
-        }, 1800);
-      });
-    }
-
-    ["change", "input"].forEach(evt => {
-      els.proxyType.addEventListener(evt, calculate);
-      els.pages.addEventListener(evt, calculate);
-      els.pageSize.addEventListener(evt, calculate);
-      els.retry.addEventListener(evt, calculate);
-    });
-
-    calculate();
-  </script>
-</body>
-</html>
