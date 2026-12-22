@@ -1,215 +1,515 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Proxy 代理 IP 與爬蟲頻寬成本計算機 | 零資料上傳</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Web Scraping Bandwidth & Proxy Cost Calculator (2026)</title>
+  <meta name="description" content="Free client-side web scraping bandwidth & proxy cost calculator. Estimate real GB usage with retry overhead and compare Webshare, Decodo, SOAX, and Bright Data pricing." />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --card-border: #222d45;
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #10b981;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 64px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 1.85rem;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      color: var(--muted);
+      margin: 0 auto;
+      max-width: 640px;
+      font-size: 0.98rem;
+    }
+    .badge-privacy {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--green);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 768px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin: 0 0 18px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .control {
+      margin-bottom: 18px;
+    }
+    .control:last-child { margin-bottom: 0; }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+    .control-header span:last-child {
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: #0d1322;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .preset-btn {
+      background: #1b2438;
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .summary-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .metric {
+      background: #0d1322;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .metric .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .metric .val {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric .sub {
+      font-size: 0.76rem;
+      color: var(--amber);
+      margin-top: 2px;
+    }
+    .note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      background: rgba(56, 189, 248, 0.07);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 6px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .provider-name {
+      font-weight: 700;
+      color: #fff;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+    }
+    .tag.green {
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--green);
+    }
+    .provider-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .price-cell {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .rate-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .cta-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      background: var(--accent);
+      color: #06101d;
+      font-weight: 700;
+      font-size: 0.84rem;
+      border-radius: 8px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .cta-btn:hover {
+      background: var(--accent-hover);
+    }
+    .cta-btn.secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .cta-btn.secondary:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    footer {
+      margin-top: 36px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
-  <div class="max-w-5xl mx-auto px-4 py-10">
-    <!-- Header -->
-    <header class="mb-8 border-b border-slate-800 pb-6">
-      <div class="inline-block px-3 py-1 mb-3 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-        純瀏覽器本地運算 · 不上傳任何資料
-      </div>
-      <h1 class="text-3xl font-bold tracking-tight text-white">
-        Proxy 代理 IP 與爬蟲頻寬成本計算機
-      </h1>
-      <p class="mt-2 text-slate-400 text-sm">
-        算清楚「被封鎖重試」和「隱性流量膨脹」讓你每月多燒多少錢，並直接對照各家實際月費。
-      </p>
+<body>
+  <div class="container">
+    <header>
+      <h1>Web Scraping Bandwidth & Proxy Cost Calculator</h1>
+      <p>Estimate real monthly proxy bandwidth (including HTTP 403/429 retries and JS rendering overhead) and compare pay-as-you-go rates across major providers.</p>
+      <div class="badge-privacy">100% Client-Side • Zero Data Uploaded • Instant Estimate</div>
     </header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <!-- Input Panel (A Tool) -->
-      <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-        <h2 class="text-lg font-semibold text-white">1. 輸入你的爬蟲負載</h2>
+    <div class="grid">
+      <!-- Left: Inputs -->
+      <div class="card">
+        <h2>1. Workload Parameters</h2>
 
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">代理 IP 類型</label>
-          <select id="proxyType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
-            <option value="residential">住宅代理 (Residential)</option>
-            <option value="isp">靜態住宅 (ISP / Static)</option>
-            <option value="datacenter">資料中心 (Datacenter)</option>
+        <div class="control">
+          <div class="control-header">
+            <span>Proxy Type</span>
+            <span id="proxyTypeLabel">Residential</span>
+          </div>
+          <select id="proxyType">
+            <option value="residential" selected>Rotating Residential (Best for anti-bot / e-commerce)</option>
+            <option value="isp">Static ISP Proxies (High speed + residential trust)</option>
+            <option value="datacenter">Datacenter Proxies (Cheapest for unprotected targets)</option>
           </select>
         </div>
 
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">每日請求次數 (Requests / day)</label>
-          <input type="number" id="reqPerDay" value="50000" min="100" step="1000"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
-        </div>
-
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">單次回應平均大小 (KB，含 HTML/JS/Headers)</label>
-          <input type="number" id="avgKb" value="180" min="1" step="10"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
-        </div>
-
-        <div>
-          <label class="flex justify-between text-sm text-slate-300 mb-1">
-            <span>封鎖 / 失敗重試率</span>
-            <span id="retryLabel" class="text-amber-400 font-mono">25%</span>
-          </label>
-          <input type="range" id="retryRate" min="0" max="80" value="25" class="w-full accent-emerald-500" />
-          <p class="text-xs text-slate-500 mt-1">目標站防爬越嚴（Cloudflare / Akamai），重試率越高。</p>
-        </div>
-
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">你目前每 GB 支付單價 (USD)</label>
-          <input type="number" id="currentRate" value="6.5" min="0.1" step="0.1"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
-        </div>
-      </section>
-
-      <!-- Result Panel -->
-      <section class="lg:col-span-7 flex flex-col gap-6">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-            <div class="text-xs text-slate-400">預估月總頻寬</div>
-            <div id="totalGb" class="text-2xl font-bold text-white mt-1 font-mono">-- GB</div>
-            <div id="wastedGb" class="text-xs text-amber-400 mt-1">含重試浪費 -- GB</div>
+        <div class="control">
+          <div class="control-header">
+            <span>Monthly Successful Pages / Requests</span>
+            <span id="pagesVal">500,000</span>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-            <div class="text-xs text-slate-400">目前預估月帳單</div>
-            <div id="currentBill" class="text-2xl font-bold text-rose-400 mt-1 font-mono">$--</div>
-            <div id="wastedCost" class="text-xs text-slate-400 mt-1">重試直接燒掉 $--</div>
+          <input type="range" id="pages" min="10000" max="5000000" step="10000" value="500000" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Average Page Weight (KB)</span>
+            <span id="pageSizeVal">250 KB</span>
           </div>
-          <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5">
-            <div class="text-xs text-emerald-300">換成最省方案可月省</div>
-            <div id="maxSavings" class="text-2xl font-bold text-emerald-400 mt-1 font-mono">$--</div>
-            <div id="savingsPct" class="text-xs text-emerald-300/80 mt-1">省下 --% 成本</div>
+          <input type="range" id="pageSize" min="20" max="2000" step="10" value="250" />
+          <div class="presets">
+            <button type="button" class="preset-btn" onclick="setPageSize(45)">JSON API (~45 KB)</button>
+            <button type="button" class="preset-btn" onclick="setPageSize(250)">Clean HTML (~250 KB)</button>
+            <button type="button" class="preset-btn" onclick="setPageSize(1200)">Headless Browser (~1.2 MB)</button>
           </div>
         </div>
 
-        <!-- Comparison Table (B Site) -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-            <h2 class="text-base font-semibold text-white">2. 主流方案即時試算對照</h2>
-            <button id="copyBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-              複製 Markdown 報告
-            </button>
+        <div class="control">
+          <div class="control-header">
+            <span>Retry / Block Overhead (%)</span>
+            <span id="retryVal">20%</span>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-slate-950/60 text-slate-400 text-xs uppercase">
-                <tr>
-                  <th class="px-5 py-3">供應商（範例）</th>
-                  <th class="px-5 py-3">單價 / GB</th>
-                  <th class="px-5 py-3">預估月費</th>
-                  <th class="px-5 py-3">狀態</th>
-                  <th class="px-5 py-3 text-right">連結</th>
-                </tr>
-              </thead>
-              <tbody id="compareBody" class="divide-y divide-slate-800"></tbody>
-            </table>
+          <input type="range" id="retry" min="0" max="100" step="5" value="20" />
+        </div>
+      </div>
+
+      <!-- Right: Bandwidth Breakdown -->
+      <div class="card">
+        <h2>2. Real Bandwidth Consumption</h2>
+        <div class="summary-box">
+          <div class="metric">
+            <div class="label">Total Billable Bandwidth</div>
+            <div class="val" id="totalGb">143.1 GB</div>
+            <div class="sub" id="retryGb">Includes 23.8 GB retry waste</div>
           </div>
-          <div class="px-6 py-3 bg-slate-950/40 text-xs text-slate-500 flex justify-between">
-            <span>資料最後更新：<span id="lastUpdated">2026-12-22</span></span>
-            <span>* 部分連結為合作分潤連結，不影響你的購買價格</span>
+          <div class="metric">
+            <div class="label">Est. Market Median Cost</div>
+            <div class="val" id="medianCost">$572</div>
+            <div class="sub" id="unitAvg">Avg ~$4.00 / GB</div>
           </div>
         </div>
-      </section>
+        <div class="note" id="tipBox">
+          <strong>Tip:</strong> Blocking images, fonts, and analytics scripts in Playwright/Puppeteer typically cuts headless bandwidth by 60–75%.
+        </div>
+      </div>
     </div>
+
+    <!-- Provider Comparison Table -->
+    <div class="card">
+      <h2>
+        <span>3. Provider Cost Comparison (Estimated Monthly)</span>
+        <span style="font-size:0.78rem; color:var(--muted); font-weight:400;">*Reference PAYG rates; bulk plans are lower</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Best For</th>
+              <th>Ref. Unit Rate</th>
+              <th>Est. Monthly Total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="providerTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      Disclaimer: Unit prices reflect typical entry-to-mid tier Pay-As-You-Go reference rates and vary by volume commitment. Some outbound links may earn us a small referral commission at no extra cost to you.
+    </footer>
   </div>
 
   <script>
-    // 未來每天由 GitHub Actions 自動更新這個陣列或改成 fetch('./prices.json')
-    const PROVIDERS = {
-      residential: [
-        { name: "供應商 A (高CP值)", rate: 2.5, note: "不限併發 / 按量不過期", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
-        { name: "供應商 B (高穩定)", rate: 4.0, note: "高成功率 / 適合嚴格防爬", url: "https://example.com/?ref=YOUR_AFF_ID_B" },
-        { name: "供應商 C (老牌大廠)", rate: 7.5, note: "企業級 SLA", url: "https://example.com/?ref=YOUR_AFF_ID_C" }
-      ],
-      isp: [
-        { name: "供應商 A (ISP)", rate: 1.8, note: "固定住宅 IP / 低延遲", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
-        { name: "供應商 B (ISP)", rate: 2.9, note: "高信譽 ASN", url: "https://example.com/?ref=YOUR_AFF_ID_B" }
-      ],
-      datacenter: [
-        { name: "供應商 A (DC)", rate: 0.6, note: "高速機房 IP", url: "https://example.com/?ref=YOUR_AFF_ID_A" },
-        { name: "供應商 B (DC)", rate: 1.1, note: "低封鎖率輪換池", url: "https://example.com/?ref=YOUR_AFF_ID_B" }
-      ]
+    // =========================================================================
+    // 供應商設定區（未來 Decodo / Bright Data / SOAX 審核通過後，直接替換下方 url 即可）
+    // =========================================================================
+    const PROVIDERS = [
+      {
+        name: "Webshare",
+        badge: "Free Tier + Budget Pick",
+        badgeGreen: true,
+        bestFor: "Testing & budget-sensitive scraping (10 free proxies included)",
+        rates: {
+          residential: 3.50, // Typical PAYG reference $/GB
+          isp: 2.20,         // Typical $/GB equivalent reference
+          datacenter: 0.60   // Ultra-low cost datacenter reference
+        },
+        url: "https://www.webshare.io/?referral_code=d0i13666h919", // ✅ 你的正式分潤連結
+        cta: "Try Free / View Plans",
+        primary: true
+      },
+      {
+        name: "Decodo (Smartproxy)",
+        badge: "Best Value / Speed",
+        badgeGreen: false,
+        bestFor: "High-speed residential scraping & balanced price-to-success ratio",
+        rates: {
+          residential: 4.00,
+          isp: 3.20,
+          datacenter: 0.85
+        },
+        url: "https://decodo.com/", // ⏳ 等審核通過後換成你的 Decodo Affiliate 連結
+        cta: "Check Pricing",
+        primary: false
+      },
+      {
+        name: "SOAX",
+        badge: "Clean IP Pool",
+        badgeGreen: false,
+        bestFor: "Strict geo-targeting (city/ASN) & long sticky sessions",
+        rates: {
+          residential: 4.50,
+          isp: 3.60,
+          datacenter: 1.10
+        },
+        url: "https://soax.com/", // ⏳ 等審核通過後換成你的 SOAX Affiliate 連結
+        cta: "Check Pricing",
+        primary: false
+      },
+      {
+        name: "Bright Data",
+        badge: "Enterprise / Hard Targets",
+        badgeGreen: false,
+        bestFor: "Heavy anti-bot sites, huge scale & Unlocker APIs",
+        rates: {
+          residential: 5.80,
+          isp: 4.50,
+          datacenter: 1.30
+        },
+        url: "https://brightdata.com/", // ⏳ 等審核通過後換成你的 Bright Data 連結
+        cta: "Check Pricing",
+        primary: false
+      }
+    ];
+
+    const els = {
+      proxyType: document.getElementById("proxyType"),
+      proxyTypeLabel: document.getElementById("proxyTypeLabel"),
+      pages: document.getElementById("pages"),
+      pagesVal: document.getElementById("pagesVal"),
+      pageSize: document.getElementById("pageSize"),
+      pageSizeVal: document.getElementById("pageSizeVal"),
+      retry: document.getElementById("retry"),
+      retryVal: document.getElementById("retryVal"),
+      totalGb: document.getElementById("totalGb"),
+      retryGb: document.getElementById("retryGb"),
+      medianCost: document.getElementById("medianCost"),
+      unitAvg: document.getElementById("unitAvg"),
+      providerTable: document.getElementById("providerTable")
     };
 
-    const el = (id) => document.getElementById(id);
-
-    function calculate() {
-      const type = el("proxyType").value;
-      const reqPerDay = Math.max(0, Number(el("reqPerDay").value) || 0);
-      const avgKb = Math.max(0, Number(el("avgKb").value) || 0);
-      const retryRate = Number(el("retryRate").value) / 100;
-      const currentRate = Math.max(0.01, Number(el("currentRate").value) || 0);
-
-      el("retryLabel").textContent = `${Math.round(retryRate * 100)}%`;
-
-      // 一個月 30 天，1 GB = 1024 * 1024 KB
-      const baseGb = (reqPerDay * 30 * avgKb) / (1024 * 1024);
-      const totalGb = retryRate >= 1 ? baseGb * 5 : baseGb / (1 - retryRate);
-      const wastedGb = totalGb - baseGb;
-
-      const currentBill = totalGb * currentRate;
-      const wastedCost = wastedGb * currentRate;
-
-      const list = [...PROVIDERS[type]].sort((a, b) => a.rate - b.rate);
-      const bestBill = list[0].rate * totalGb;
-      const savings = Math.max(0, currentBill - bestBill);
-      const savingsPct = currentBill > 0 ? (savings / currentBill) * 100 : 0;
-
-      el("totalGb").textContent = `${totalGb.toFixed(1)} GB`;
-      el("wastedGb").textContent = `含重試浪費 ${wastedGb.toFixed(1)} GB`;
-      el("currentBill").textContent = `$${currentBill.toFixed(0)}`;
-      el("wastedCost").textContent = `重試直接燒掉 $${wastedCost.toFixed(0)}`;
-      el("maxSavings").textContent = `$${savings.toFixed(0)}`;
-      el("savingsPct").textContent = `省下 ${savingsPct.toFixed(0)}% 成本`;
-
-      const tbody = el("compareBody");
-      tbody.innerHTML = "";
-      list.forEach((p, idx) => {
-        const est = p.rate * totalGb;
-        const diff = currentBill - est;
-        const tr = document.createElement("tr");
-        tr.className = idx === 0 ? "bg-emerald-500/5" : "";
-        tr.innerHTML = `
-          <td class="px-5 py-4">
-            <div class="font-medium text-white">${p.name}</div>
-            <div class="text-xs text-slate-400">${p.note}</div>
-          </td>
-          <td class="px-5 py-4 font-mono text-slate-200">$${p.rate.toFixed(2)}</td>
-          <td class="px-5 py-4 font-mono font-semibold text-white">$${est.toFixed(0)}</td>
-          <td class="px-5 py-4 text-xs">
-            ${diff > 0
-              ? `<span class="text-emerald-400">月省 $${diff.toFixed(0)}</span>`
-              : `<span class="text-slate-400">高於目前</span>`}
-          </td>
-          <td class="px-5 py-4 text-right">
-            <a href="${p.url}" target="_blank" rel="nofollow sponsored noopener"
-              class="inline-block px-3 py-1.5 rounded-lg text-xs font-medium ${idx === 0 ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} transition">
-              查看方案 →
-            </a>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      window.__latestReport = [
-        `### Proxy 頻寬與成本試算報告`,
-        `- **類型**：${type}`,
-        `- **預估月總頻寬**：${totalGb.toFixed(1)} GB（含重試浪費 ${wastedGb.toFixed(1)} GB）`,
-        `- **目前預估月費**：$${currentBill.toFixed(0)} USD（單價 $${currentRate}/GB）`,
-        `- **最省方案預估月費**：$${bestBill.toFixed(0)} USD（可省下 $${savings.toFixed(0)} / 月）`
-      ].join("\n");
+    function setPageSize(kb) {
+      els.pageSize.value = kb;
+      calculate();
     }
 
-    ["proxyType", "reqPerDay", "avgKb", "retryRate", "currentRate"].forEach((id) => {
-      el(id).addEventListener("input", calculate);
-      el(id).addEventListener("change", calculate);
-    });
+    function formatMoney(num) {
+      if (num < 1) return "$" + num.toFixed(2);
+      if (num < 100) return "$" + num.toFixed(1);
+      return "$" + Math.round(num).toLocaleString();
+    }
 
-    el("copyBtn").addEventListener("click", () => {
-      navigator.clipboard.writeText(window.__latestReport || "");
-      el("copyBtn").textContent = "已複製！";
-      setTimeout(() => (el("copyBtn").textContent = "複製 Markdown 報告"), 1500);
+    function calculate() {
+      const type = els.proxyType.value;
+      const typeNames = { residential: "Residential", isp: "Static ISP", datacenter: "Datacenter" };
+      els.proxyTypeLabel.textContent = typeNames[type];
+
+      const pages = Number(els.pages.value);
+      const pageSizeKb = Number(els.pageSize.value);
+      const retryPct = Number(els.retry.value);
+
+      els.pagesVal.textContent = pages.toLocaleString();
+      els.pageSizeVal.textContent = pageSizeKb >= 1000
+        ? (pageSizeKb / 1024).toFixed(2) + " MB"
+        : pageSizeKb + " KB";
+      els.retryVal.textContent = retryPct + "%";
+
+      // Convert KB to GB (1 GB = 1,048,576 KB)
+      const baseGb = (pages * pageSizeKb) / 1048576;
+      const extraGb = baseGb * (retryPct / 100);
+      const totalGb = baseGb + extraGb;
+
+      els.totalGb.textContent = totalGb < 10 ? totalGb.toFixed(2) + " GB" : totalGb.toFixed(1) + " GB";
+      els.retryGb.textContent = `Includes ${extraGb < 10 ? extraGb.toFixed(2) : extraGb.toFixed(1)} GB retry overhead`;
+
+      // Calculate provider costs
+      const rows = PROVIDERS.map(p => {
+        const rate = p.rates[type];
+        const estCost = totalGb * rate;
+        return { ...p, rate, estCost };
+      });
+
+      const avgRate = rows.reduce((acc, r) => acc + r.rate, 0) / rows.length;
+      const medianCost = totalGb * avgRate;
+      els.medianCost.textContent = formatMoney(medianCost);
+      els.unitAvg.textContent = `Avg ~$${avgRate.toFixed(2)} / GB`;
+
+      els.providerTable.innerHTML = rows.map(p => `
+        <tr>
+          <td>
+            <div class="provider-name">
+              <span>${p.name}</span>
+              <span class="tag ${p.badgeGreen ? 'green' : ''}">${p.badge}</span>
+            </div>
+            <div class="provider-desc">${p.bestFor}</div>
+          </td>
+          <td style="color:var(--muted); font-size:0.84rem; max-width:220px;">${p.bestFor}</td>
+          <td class="price-cell">
+            $${p.rate.toFixed(2)} <span class="rate-sub">/ GB</span>
+          </td>
+          <td class="price-cell" style="color:var(--accent);">
+            ${formatMoney(p.estCost)}<span class="rate-sub">/mo</span>
+          </td>
+          <td>
+            <a href="${p.url}" target="_blank" rel="noopener noreferrer sponsored" class="cta-btn ${p.primary ? '' : 'secondary'}">
+              ${p.cta} →
+            </a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    ["change", "input"].forEach(evt => {
+      els.proxyType.addEventListener(evt, calculate);
+      els.pages.addEventListener(evt, calculate);
+      els.pageSize.addEventListener(evt, calculate);
+      els.retry.addEventListener(evt, calculate);
     });
 
     calculate();
