@@ -362,7 +362,6 @@
     </header>
 
     <div class="grid">
-      <!-- Left: Inputs -->
       <div class="card">
         <h2>1. Workload Parameters</h2>
 
@@ -408,7 +407,6 @@
         </div>
       </div>
 
-      <!-- Right: Bandwidth Breakdown -->
       <div class="card">
         <h2>
           <span>2. Real Bandwidth Consumption</span>
@@ -436,7 +434,6 @@
       </div>
     </div>
 
-    <!-- Provider Comparison Table -->
     <div class="card">
       <h2>
         <span>3. Provider Cost Comparison (Estimated Monthly)</span>
@@ -458,7 +455,6 @@
       </div>
     </div>
 
-    <!-- Recent Pricing Changes (Automated GitHub Actions Diff) -->
     <section class="card" id="pricing-changelog">
       <h2>
         <span>4. Recent Pricing Changes</span>
@@ -469,7 +465,6 @@
       </div>
     </section>
 
-    <!-- SEO & FAQ Section -->
     <div class="card">
       <h2>5. How to Reduce Proxy Bandwidth Costs & FAQ</h2>
       <div class="seo-grid">
@@ -497,10 +492,6 @@
   </div>
 
   <script>
-    // =========================================================================
-    // 供應商設定區（tiers 格式：[1–99 GB 單價, 100–999 GB 單價, 1000+ GB 單價]）
-    // 未來 Decodo / Bright Data / SOAX 審核通過後，直接替換對應的 url 即可
-    // =========================================================================
     const PROVIDERS = [
       {
         name: "Webshare",
@@ -565,3 +556,168 @@
     const els = {
       proxyType: document.getElementById("proxyType"),
       proxyTypeLabel: document.getElementById("proxyTypeLabel"),
+      pages: document.getElementById("pages"),
+      pagesVal: document.getElementById("pagesVal"),
+      pageSize: document.getElementById("pageSize"),
+      pageSizeVal: document.getElementById("pageSizeVal"),
+      retry: document.getElementById("retry"),
+      retryVal: document.getElementById("retryVal"),
+      tierBadge: document.getElementById("tierBadge"),
+      totalGb: document.getElementById("totalGb"),
+      retryGb: document.getElementById("retryGb"),
+      medianCost: document.getElementById("medianCost"),
+      unitAvg: document.getElementById("unitAvg"),
+      providerTable: document.getElementById("providerTable"),
+      copyBtn: document.getElementById("copyBtn")
+    };
+
+    function setPageSize(kb) {
+      els.pageSize.value = kb;
+      calculate();
+    }
+
+    function formatMoney(num) {
+      if (num < 1) return "$" + num.toFixed(2);
+      if (num < 100) return "$" + num.toFixed(1);
+      return "$" + Math.round(num).toLocaleString();
+    }
+
+    function getTierIndex(gb) {
+      if (gb >= 1000) return { idx: 2, label: "Tier: 1 TB+ (Bulk)" };
+      if (gb >= 100) return { idx: 1, label: "Tier: 100–999 GB" };
+      return { idx: 0, label: "Tier: <100 GB (Entry)" };
+    }
+
+    function calculate() {
+      try {
+        const type = els.proxyType.value;
+        const typeNames = { residential: "Residential", isp: "Static ISP", datacenter: "Datacenter" };
+        els.proxyTypeLabel.textContent = typeNames[type];
+
+        const pages = Number(els.pages.value);
+        const pageSizeKb = Number(els.pageSize.value);
+        const retryPct = Number(els.retry.value);
+
+        els.pagesVal.textContent = pages.toLocaleString();
+        els.pageSizeVal.textContent = pageSizeKb >= 1000
+          ? (pageSizeKb / 1024).toFixed(2) + " MB"
+          : pageSizeKb + " KB";
+        els.retryVal.textContent = retryPct + "%";
+
+        const baseGb = (pages * pageSizeKb) / 1048576;
+        const extraGb = baseGb * (retryPct / 100);
+        const totalGb = baseGb + extraGb;
+        const totalGbText = totalGb < 10 ? totalGb.toFixed(2) + " GB" : totalGb.toFixed(1) + " GB";
+
+        els.totalGb.textContent = totalGbText;
+        els.retryGb.textContent = `Includes ${extraGb < 10 ? extraGb.toFixed(2) : extraGb.toFixed(1)} GB retry overhead`;
+
+        const tier = getTierIndex(totalGb);
+        els.tierBadge.textContent = tier.label;
+
+        const rows = PROVIDERS.map(p => {
+          const rate = p.tiers[type][tier.idx];
+          const estCost = totalGb * rate;
+          return { ...p, rate, estCost };
+        });
+
+        const minCost = Math.min(...rows.map(r => r.estCost));
+        const cheapest = rows.find(r => r.estCost === minCost);
+        const avgRate = rows.reduce((acc, r) => acc + r.rate, 0) / rows.length;
+        const medianCost = totalGb * avgRate;
+
+        els.medianCost.textContent = formatMoney(medianCost);
+        els.unitAvg.textContent = `Avg ~$${avgRate.toFixed(2)} / GB`;
+
+        latestSummary = `Proxy Bandwidth Estimate (${typeNames[type]}): ${pages.toLocaleString()} pages/mo @ ${els.pageSizeVal.textContent} (+${retryPct}% retries) = ${totalGbText}/mo. Est. median ~${formatMoney(medianCost)}/mo | Lowest est: ${cheapest.name} (~${formatMoney(cheapest.estCost)}/mo). Calculated via https://proxycalc.github.io/proxy-cost-calculator/`;
+
+        els.providerTable.innerHTML = rows.map(p => {
+          const isLowest = p.estCost === minCost;
+          return `
+          <tr>
+            <td>
+              <div class="provider-name">
+                <span>${p.name}</span>
+                ${isLowest ? `<span class="tag best">Lowest Est. Cost</span>` : ''}
+                <span class="tag ${p.badgeGreen ? 'green' : ''}">${p.badge}</span>
+              </div>
+            </td>
+            <td style="color:var(--muted); font-size:0.84rem; max-width:220px;">${p.bestFor}</td>
+            <td class="price-cell">
+              $${p.rate.toFixed(2)} <span class="rate-sub">/ GB</span>
+            </td>
+            <td class="price-cell" style="color:var(--accent);">
+              ${formatMoney(p.estCost)}<span class="rate-sub">/mo</span>
+            </td>
+            <td>
+              <a href="${p.url}" target="_blank" rel="noopener noreferrer sponsored" class="cta-btn ${p.primary ? '' : 'secondary'}">
+                ${p.cta} →
+              </a>
+            </td>
+          </tr>
+        `;
+        }).join("");
+      } catch (err) {
+        console.error("Calculator render error:", err);
+      }
+    }
+
+    function copySummary() {
+      navigator.clipboard.writeText(latestSummary).then(() => {
+        els.copyBtn.textContent = "Copied!";
+        els.copyBtn.classList.add("copied");
+        setTimeout(() => {
+          els.copyBtn.textContent = "Copy Summary";
+          els.copyBtn.classList.remove("copied");
+        }, 1800);
+      });
+    }
+
+    ["change", "input"].forEach(evt => {
+      els.proxyType.addEventListener(evt, calculate);
+      els.pages.addEventListener(evt, calculate);
+      els.pageSize.addEventListener(evt, calculate);
+      els.retry.addEventListener(evt, calculate);
+    });
+
+    calculate();
+
+    (async () => {
+      const container = document.getElementById("pricing-changelog-list");
+      if (!container) return;
+
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+
+      try {
+        const res = await fetch(`./pricing-changelog.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const items = await res.json();
+
+        if (!Array.isArray(items) || items.length === 0) {
+          container.innerHTML = "<p style='margin:0;'>Baseline captured. No price diffs recorded yet.</p>";
+          return;
+        }
+
+        container.innerHTML = items.slice(0, 10).map((item) => {
+          const added = Array.isArray(item.added) && item.added.length ? `+ ${item.added.map(esc).join(", ")}` : "";
+          const removed = Array.isArray(item.removed) && item.removed.length ? `- ${item.removed.map(esc).join(", ")}` : "";
+          const diffText = [added, removed].filter(Boolean).join(" · ") || "Snapshot updated";
+          const safeUrl = /^https?:\/\//i.test(item.url || "") ? item.url : "#";
+
+          return `
+            <div class="changelog-item">
+              <strong><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.provider)}</a></strong>
+              <span style="color:var(--muted); font-size:0.82rem;"> · ${esc(item.date)}</span>
+              <div class="changelog-diff">${diffText}</div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        container.innerHTML = "<p style='margin:0;'>Baseline captured. No price diffs recorded yet.</p>";
+      }
+    })();
+  </script>
+</body>
+</html>
