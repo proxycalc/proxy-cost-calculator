@@ -12,27 +12,75 @@ jobs:
   check-prices:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
-        with:
-          ref: main
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      - name: Fetch script and existing state via GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p scripts
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/contents/scripts/check_prices.py?ref=main" \
+            | python -c "import sys, json, base64; d=json.load(sys.stdin); open('scripts/check_prices.py','wb').write(base64.b64decode(d['content']))"
+
+          for f in pricing-state.json pricing-changelog.json; do
+            if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/contents/$f?ref=main" -o /tmp/api_resp.json; then
+              python -c "import json, base64; d=json.load(open('/tmp/api_resp.json')); open('$f','wb').write(base64.b64decode(d['content']))"
+            fi
+          done
+
       - name: Run price diff script
         run: python scripts/check_prices.py
 
-      - name: Commit updated pricing JSON if changed
+      - name: Push updated JSON via GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pricing-state.json pricing-changelog.json
-          if git diff --cached --quiet; then
-            echo "No pricing changes to commit."
-          else
-            git commit -m "chore: update proxy pricing snapshot & changelog"
-            git push
-          fi
+          python - <<'PY'
+          import base64, json, os, urllib.request, urllib.error
+
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+          }
+
+          for path in ("pricing-state.json", "pricing-changelog.json"):
+              if not os.path.exists(path):
+                  continue
+              with open(path, "rb") as f:
+                  content_b64 = base64.b64encode(f.read()).decode()
+
+              url = f"https://api.github.com/repos/{repo}/contents/{path}"
+              sha = None
+              try:
+                  req = urllib.request.Request(url + "?ref=main", headers=headers)
+                  with urllib.request.urlopen(req) as resp:
+                      sha = json.loads(resp.read().decode()).get("sha")
+              except urllib.error.HTTPError as e:
+                  if e.code != 404:
+                      raise
+
+              payload = {
+                  "message": f"chore: update {path}",
+                  "content": content_b64,
+                  "branch": "main",
+              }
+              if sha:
+                  payload["sha"] = sha
+
+              req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers, method="PUT")
+              try:
+                  with urllib.request.urlopen(req) as resp:
+                      print(f"Updated {path}")
+              except urllib.error.HTTPError as e:
+                  print(f"Skip/warn {path}: {e.code} {e.read().decode()[:200]}")
+          PY
